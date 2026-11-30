@@ -1,5 +1,5 @@
 {
-  "_about": "Test-set results for six split seeds (npm run seeds). Each value is a full SEED=<seed> train + evaluate run.",
+  "_about": "Test-set results for six split seeds (npm run seeds). Each value is a full SEED=<seed> train + embed + evaluate run.",
   "seeds": [
     42,
     1,
@@ -48,6 +48,14 @@
       125994,
       92777,
       117972
+    ],
+    "Neighbors (pgvector)": [
+      102607,
+      170792,
+      97103,
+      153491,
+      114202,
+      129822
     ]
   },
   "auc": {
@@ -90,6 +98,14 @@
       0.7738588369070826,
       0.7030133203378818,
       0.7448221247563352
+    ],
+    "Neighbors (pgvector)": [
+      0.7260294834307992,
+      0.7696759259259259,
+      0.7346288174139052,
+      0.78066114359974,
+      0.702434616634178,
+      0.7067292072774529
     ]
   }
 }

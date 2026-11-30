@@ -1,10 +1,10 @@
-# Local Postgres with the hackathon data, for anyone cloning the repo.
+# Local Postgres (with pgvector) and the hackathon data.
 # On first boot it restores data/fortuna_hackathon.dump (takes a few seconds).
 name: fortuna-credit-risk
 
 services:
   postgres:
-    image: postgres:17
+    image: pgvector/pgvector:pg17 # Postgres 17 with the pgvector extension
     container_name: fortuna-credit-risk-pg
     environment:
       POSTGRES_HOST_AUTH_METHOD: trust # local demo only, bound to 127.0.0.1

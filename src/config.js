@@ -4,7 +4,7 @@ const envFile = new URL('../.env', import.meta.url)
 if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 export const CONFIG = {
-    databaseUrl: process.env.DATABASE_URL ?? 'postgres://postgres@localhost:5432/fortuna',
+    databaseUrl: process.env.DATABASE_URL ?? 'postgres://postgres@localhost:55432/fortuna', // docker compose up -d
     seed: Number(process.env.SEED ?? 42), // SEED=7 npm run train -- to check how much the split matters
 
     // Stratified random split (see README: why not a time split here)

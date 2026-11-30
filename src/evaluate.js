@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { CONFIG } from './config.js'
-import { loadLabeled, pool } from './db.js'
+import { loadLabeled, neighborDefaultRate, pool } from './db.js'
 import { encodeRow, inKnownRegion } from './features.js'
 import { accuracy, auc, ks, policyResult } from './metrics.js'
 import { loadModel, predict } from './model.js'
@@ -10,8 +10,11 @@ const readJson = name => JSON.parse(readFileSync(new URL(name, CONFIG.artifactsD
 const { stats } = readJson('preprocess.json')
 const split = readJson('split.json')
 const { cutoffs } = readJson('policy.json')
+const knn = readJson('knn.json')
 
 const rows = await loadLabeled()
+// Neighbors from pgvector: for each test loan, the k nearest TRAINING loans (src/embed.js)
+const neighborRate = await neighborDefaultRate('test', ['train'], knn.k)
 await pool.end()
 const byId = new Map(rows.map(r => [r.id_pedido, r]))
 const test = split.test.map(id => byId.get(id))
@@ -49,6 +52,13 @@ for (const [name, label] of [['logistic', 'Logistic + offer'], ['mlp', 'MLP + of
         short: label,
         approve: (r, i) => known(r) && offerFraction(risks[i], cutoff) * r.valor_credito, risk: p[name],
     }
+}
+
+// Decision by neighborhood: default rate of the k nearest training loans, cutoff from validation
+const pKnn = test.map(r => neighborRate.get(r.id_pedido))
+policies[`Neighbors k=${knn.k} (pgvector), rate < ${knn.cutoff}`] = {
+    short: `Neighbors (k=${knn.k})`,
+    approve: (r, i) => known(r) && pKnn[i] < knn.cutoff, risk: pKnn,
 }
 
 const current = policyResult(test, policies[Object.keys(policies)[0]].approve, CONFIG.payoff)

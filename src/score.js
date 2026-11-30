@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { CONFIG } from './config.js'
-import { loadNewOrders, pool } from './db.js'
+import { loadNewOrders, neighborDefaultRate, pool } from './db.js'
 import { encodeRow, inKnownRegion } from './features.js'
 import { loadModel, predict } from './model.js'
 
@@ -14,6 +14,8 @@ const { cutoffs, lateShare, payoff } = readJson('policy.json')
 const cutoff = cutoffs.mlp.cutoff
 
 const orders = await loadNewOrders()
+// For the analyst: how the 20 most similar labeled clients paid (pgvector, see src/embed.js)
+const neighbors = await neighborDefaultRate('novo', ['train', 'validation', 'test'], 20)
 await pool.end()
 const p = predict(await loadModel(new URL('mlp/', CONFIG.artifactsDir)), orders.map(r => encodeRow(r, stats)))
 
@@ -36,6 +38,7 @@ const decisions = orders.map((r, i) => {
             : approve ? 'estimated default risk below the cutoff' : 'estimated default risk above the cutoff',
         current_decision: r.atual_aprova ? 'approve' : 'deny',
         current_amount: r.atual_aprova ? r.valor_regra_30 : 0,
+        similar_clients_default_rate: neighbors.get(r.id_pedido),
     }
 })
 

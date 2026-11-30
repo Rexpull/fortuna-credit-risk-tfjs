@@ -92,6 +92,19 @@
       "defaultRate": 0.07563025210084033,
       "profit": 333598.74749999994,
       "gainVsCurrent": 113800.71150000009
+    },
+    {
+      "policy": "Neighbors k=100 (pgvector), rate < 0.275",
+      "short": "Neighbors (k=100)",
+      "auc": 0.7260294834307992,
+      "ks": 0.36403508771929827,
+      "approved": 702,
+      "approvedAmount": 5540769.349999999,
+      "reduced": 0,
+      "defaults": 50,
+      "defaultRate": 0.07122507122507123,
+      "profit": 322404.8594999998,
+      "gainVsCurrent": 102606.82349999994
     }
   ],
   "accuracyTrap": {

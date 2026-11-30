@@ -5,7 +5,7 @@ the dataset from an internal hackathon (GOW Hackathon 2026, "Fortuna Crédito" c
 default model with **TensorFlow.js in Node.js**, and measures it the way a lender would: in money,
 on contracts the model never saw, against the rule that is in production today.
 
-![npm run train with the validation-loss curves, then npm run evaluate with the gain of each policy over the current rule](docs/demo.gif)
+![npm run train with the validation-loss curves, npm run embed into pgvector, then npm run evaluate with the gain of each policy over the current rule](docs/demo.gif)
 
 The hackathon itself did not require machine learning. This is a follow-up study project for the
 first course of my postgraduate program in AI Engineering ("AI and LLM Fundamentals for
@@ -109,6 +109,25 @@ best epoch's weights restored (written by hand: tfjs `earlyStopping` does not su
 weights: the decision uses expected profit, so the model should output honest probabilities and the
 cutoff handles the imbalance.
 
+### Embeddings and pgvector: deciding by similar clients
+
+The MLP's second hidden layer has 16 neurons. Its output for a client is a **16-number vector**
+(an embedding) that already summarizes what the network learned about risk, so clients who look
+alike to the model end up close together. `npm run embed` stores the vectors of all 5,771 orders in
+PostgreSQL with **pgvector** (table `ml.client_vectors`, HNSW index on L2 distance) and then:
+
+- **Neighbors policy:** for each loan, take the k nearest *training* loans and look at their default
+  rate; approve when it is below a cutoff. k (25, 50 or 100) and the cutoff are chosen on validation,
+  like every other policy here (k = 100, cutoff 0.275 with seed 42). Test loans never see each other.
+- **Explanation for the analyst:** every new order gets `similar_clients_default_rate`, the default
+  rate of its 20 most similar labeled clients. Orders the MLP approves average 5.5%; the ones it
+  denies, 31.2%.
+
+Two pgvector details from building this: the HNSW index only looks at `ef_search` candidates
+(default 40), fewer than k = 100, so the connection sets `hnsw.ef_search = 200` and
+`hnsw.iterative_scan = relaxed_order`; and at 5,771 rows Postgres prefers an exact scan anyway. The
+index is there for when the base grows.
+
 **Decision:** approve when `p(default) < cutoff`, with the cutoff chosen on the validation set to
 maximize profit. Back-of-the-envelope break-even: with ~26% of good payers paying late, a loan pays
 off while `p(default)` is below ~17%; the tuned cutoffs land at 0.205 (logistic) and 0.24 (MLP). The model only
@@ -132,9 +151,10 @@ Test set: 756 loans never used for training or for choosing the cutoff, 72 defau
 | MLP 32-16-1, p < 0.24 | 0.727 | 701 | 49 (7.0%) | 329,125 | **+109,327** |
 | Logistic + counteroffer, p < 0.15 | 0.704 | 731 (98 reduced) | 57 (7.8%) | 321,271 | +101,473 |
 | MLP + counteroffer, p < 0.13 | 0.727 | 714 (79 reduced) | 54 (7.6%) | 333,599 | +113,801 |
+| Neighbors k=100 (pgvector), rate < 0.275 | 0.726 | 702 | 50 (7.1%) | 322,405 | +102,607 |
 
 With 72 defaults, one split could be luck. Re-running the whole thing with six different split
-seeds (`npm run seeds`, about 4 minutes; seeds 42 and 1 to 5):
+seeds (`npm run seeds`, about 5 minutes; seeds 42 and 1 to 5):
 
 | Model | Test AUC | Gain vs current rule (R$) |
 |---|---|---|
@@ -143,6 +163,7 @@ seeds (`npm run seeds`, about 4 minutes; seeds 42 and 1 to 5):
 | MLP 32-16-1 | 0.70 to 0.78 (mean 0.75) | +95k to +160k (mean +123k) |
 | Logistic + counteroffer | same model | +86k to +150k (mean +116k) |
 | MLP + counteroffer | same model | +93k to +134k (mean +113k) |
+| Neighbors k=100 (pgvector) | 0.70 to 0.78 (mean 0.74) | +97k to +171k (mean +128k) |
 
 The per-split numbers are in `results/seeds.json`.
 
@@ -154,6 +175,11 @@ What the numbers say:
 - **The neural network does not beat a single neuron.** On 2,262 training rows of tabular data, the
   extra layers buy nothing (the logistic regression is slightly ahead on average gain, the MLP on
   AUC). The logistic regression is also easier to explain to a risk analyst, which counts in credit.
+- **Deciding by similar clients works.** The neighbors policy (pgvector over the MLP's own
+  embeddings) beat the MLP's direct prediction on 4 of 6 splits, mean +R$ 128k vs +R$ 123k. It is
+  the network's representation plus a vote of the 100 most similar past loans, and it comes with an
+  explanation an analyst can check ("these are the clients most like this one, and this is how they
+  paid").
 - **The bureau score alone barely ranks risk** (AUC 0.525) among approved loans: the current rule
   already filters on it, so what is left to learn is in the account activity and debt load.
 - **Accuracy would have lied.** "Everyone pays" gets 90.5% accuracy and catches no defaults. The MLP
@@ -199,15 +225,17 @@ analyst decides.**
 
 ## How to run
 
-Requirements: Node.js 20+, Docker (or any PostgreSQL 16+ where you restore the dump).
+Requirements: Node.js 20+, Docker (or any PostgreSQL 16+ with the pgvector extension, where you
+restore the dump).
 
 ```bash
 npm install
 cp .env.example .env          # DATABASE_URL for the container below
-docker compose up -d          # Postgres 17 on port 55432, restores data/fortuna_hackathon.dump
+docker compose up -d          # Postgres 17 + pgvector on port 55432, restores data/fortuna_hackathon.dump
 npm run db:setup              # creates schema ml (view + new-order bureau), prints sanity checks
 npm test                      # metrics and encoding unit tests
 npm run train                 # trains both models, picks cutoffs on validation -> artifacts/
+npm run embed                 # client vectors -> pgvector, tunes the neighbors policy -> artifacts/knn.json
 npm run evaluate              # test-set comparison -> results/metrics.json
 npm run score                 # decisions for the 2,000 new orders -> output/decisions_new.csv
 npm run seeds                 # the six-split comparison -> results/seeds.json (~4 min)
@@ -216,7 +244,7 @@ npm run ui                    # dashboard on http://localhost:3000 (PORT=3100 np
 
 The dashboard only reads `results/*.json`: it replays the saved training history and shows the
 test-set comparison, no database needed. The demo at the top replays the real output of
-`npm run train` and `npm run evaluate` (time compressed) next to charts drawn from
+`npm run train`, `npm run embed` and `npm run evaluate` (time compressed) next to charts drawn from
 `results/history.json` and `results/seeds.json`.
 
 Pure `@tensorflow/tfjs` (no `tfjs-node`, which often fails to install on Windows): training both
@@ -231,6 +259,7 @@ models takes about 30 seconds on a laptop CPU.
 | `src/model.js` | Logistic and MLP builders, training loop with early stopping, save/load without tfjs-node |
 | `src/metrics.js` | AUC, KS, profit with the hackathon scoring, cutoff search |
 | `src/train.js` / `evaluate.js` / `score.js` | The three steps |
+| `src/embed.js` | Embeddings from the MLP, pgvector table and index, neighbors policy |
 | `src/counteroffer.js` | Counteroffer: predicted risk at 100/75/50/25% of the amount |
 | `src/server.js`, `web/index.html` | Dashboard (Chart.js) over the saved results |
 | `artifacts/` | Trained models, normalization stats, split and cutoffs |

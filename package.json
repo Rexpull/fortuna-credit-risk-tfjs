@@ -11,6 +11,7 @@
     "db:up": "docker compose up -d",
     "db:setup": "node src/setup-db.js",
     "train": "node src/train.js",
+    "embed": "node src/embed.js",
     "evaluate": "node src/evaluate.js",
     "score": "node src/score.js",
     "test": "node --test test/",

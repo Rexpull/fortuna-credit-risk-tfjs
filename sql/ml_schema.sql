@@ -3,6 +3,16 @@
 SET client_min_messages = warning;
 
 CREATE SCHEMA IF NOT EXISTS ml;
+CREATE EXTENSION IF NOT EXISTS vector;
+
+-- Client embeddings: the 16 values of the MLP's second hidden layer, written by src/embed.js.
+-- split = train | validation | test (labeled loans) or novo (new orders).
+CREATE TABLE IF NOT EXISTS ml.client_vectors (
+    id_pedido varchar(10) PRIMARY KEY,
+    split text NOT NULL,
+    outcome text,
+    embedding vector(16) NOT NULL
+);
 
 -- Bureau data for the 2,000 new orders. In the hackathon it came from a flaky API; here it is loaded
 -- from data/bureau_novos.csv. Same columns as hackathon.bureau, but keyed by client.
