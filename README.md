@@ -5,6 +5,8 @@ the dataset from an internal hackathon (GOW Hackathon 2026, "Fortuna Crédito" c
 default model with **TensorFlow.js in Node.js**, and measures it the way a lender would: in money,
 on contracts the model never saw, against the rule that is in production today.
 
+![Training both models and comparing them with the current rule on the test set](docs/demo.gif)
+
 The hackathon itself did not require machine learning. This is a follow-up study project for the
 first course of my postgraduate program in AI Engineering ("AI and LLM Fundamentals for
 Programmers").
