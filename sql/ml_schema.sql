@@ -30,7 +30,16 @@ WITH mov AS (
            count(*) FILTER (WHERE m.saldo_minimo < 0) AS meses_saldo_negativo,
            count(*) FILTER (WHERE m.dias_cheque_especial > 0) AS meses_cheque_especial,
            coalesce(sum(m.dias_cheque_especial) FILTER (
-               WHERE m.mes_referencia >= date_trunc('month', p.data_pedido) - interval '3 months'), 0) AS dias_cheque_especial_3m
+               WHERE m.mes_referencia >= date_trunc('month', p.data_pedido) - interval '3 months'), 0) AS dias_cheque_especial_3m,
+           -- Added after the organizers revealed the names of the hidden rules (see README)
+           avg(m.total_saidas) AS saidas_media,
+           coalesce(stddev_pop(m.total_entradas) / nullif(avg(m.total_entradas), 0), 0) AS instabilidade_entradas,
+           avg(m.saldo_medio) FILTER (
+               WHERE m.mes_referencia >= date_trunc('month', p.data_pedido) - interval '3 months') AS saldo_medio_3m,
+           avg(m.saldo_medio) FILTER (
+               WHERE m.mes_referencia < date_trunc('month', p.data_pedido) - interval '3 months') AS saldo_medio_antes,
+           avg(m.total_entradas) FILTER (
+               WHERE m.mes_referencia >= date_trunc('month', p.data_pedido) - interval '3 months') AS entradas_media_3m
     FROM hackathon.movimentacao_mensal m
     JOIN hackathon.pedidos p USING (id_cliente)
     GROUP BY m.id_cliente
@@ -57,6 +66,8 @@ base AS (
            mov.meses_mov, mov.entradas_media, mov.salario_medio, mov.saidas_sobre_entradas,
            mov.saldo_medio, mov.pior_saldo, mov.meses_saldo_negativo, mov.meses_cheque_especial,
            mov.dias_cheque_especial_3m,
+           mov.saidas_media, mov.instabilidade_entradas,
+           mov.saldo_medio_3m, mov.saldo_medio_antes, mov.entradas_media_3m,
            inst.bad_6, inst.late_6,
            -- the contract had time to show 90+ days late on installment 6 before the data cutoff
            (p.decisao = 'aprovado'
@@ -86,6 +97,12 @@ SELECT credit.*,
        round(valor_credito * fator_price / renda_declarada, 4) AS comprometimento,
        round((valor_credito * fator_price + parcelas_outras_instituicoes) / renda_declarada, 4) AS comprometimento_total,
        round(salario_medio / renda_declarada, 4) AS salario_sobre_renda,
+       -- Hidden-rule features (names revealed after the hackathon; the definitions are my guess)
+       round(valor_solicitado / renda_declarada, 4) AS valor_sobre_renda,             -- disproportionate request
+       round(entradas_media / renda_declarada, 4) AS entradas_sobre_renda,            -- shell account / inflated income
+       round((entradas_media - saidas_media) / (valor_credito * fator_price), 4) AS sobra_sobre_parcela, -- payment capacity
+       round(coalesce(saldo_medio_3m - saldo_medio_antes, 0) / renda_declarada, 4) AS tendencia_saldo_3m, -- recent squeeze
+       round(coalesce(entradas_media_3m / nullif(entradas_media, 0), 1), 4) AS tendencia_entradas_3m,
        CASE WHEN NOT eligible THEN NULL
             WHEN bad_6 THEN 'bad'
             WHEN late_6 THEN 'late'

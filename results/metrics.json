@@ -42,70 +42,70 @@
       "gainVsCurrent": 14707.102999999945
     },
     {
-      "policy": "Logistic regression (1 neuron), p < 0.2",
+      "policy": "Logistic regression (1 neuron), p < 0.205",
       "short": "Logistic (1 neuron)",
-      "auc": 0.696942007797271,
-      "ks": 0.34064327485380114,
-      "approved": 672,
-      "approvedAmount": 5211274.869999999,
+      "auc": 0.7043331708901884,
+      "ks": 0.3472222222222222,
+      "approved": 682,
+      "approvedAmount": 5361234.289999999,
       "reduced": 0,
       "defaults": 44,
-      "defaultRate": 0.06547619047619048,
-      "profit": 324168.5854999999,
-      "gainVsCurrent": 104370.54950000008
+      "defaultRate": 0.06451612903225806,
+      "profit": 344524.30299999984,
+      "gainVsCurrent": 124726.26699999999
     },
     {
-      "policy": "MLP 32-16-1, p < 0.19",
+      "policy": "MLP 32-16-1, p < 0.24",
       "short": "MLP 32-16-1",
-      "auc": 0.714303118908382,
-      "ks": 0.36038011695906436,
-      "approved": 677,
-      "approvedAmount": 5290474.869999999,
+      "auc": 0.7270346003898636,
+      "ks": 0.3764619883040935,
+      "approved": 701,
+      "approvedAmount": 5529569.349999999,
       "reduced": 0,
-      "defaults": 45,
-      "defaultRate": 0.06646971935007386,
-      "profit": 324108.5854999999,
-      "gainVsCurrent": 104310.54950000008
+      "defaults": 49,
+      "defaultRate": 0.06990014265335236,
+      "profit": 329124.8594999998,
+      "gainVsCurrent": 109326.82349999994
     },
     {
-      "policy": "Logistic + offer, p < 0.12",
+      "policy": "Logistic + offer, p < 0.15",
       "short": "Logistic + offer",
-      "auc": 0.696942007797271,
-      "ks": 0.34064327485380114,
-      "approved": 726,
-      "approvedAmount": 5236540.374999998,
-      "reduced": 130,
-      "defaults": 58,
-      "defaultRate": 0.07988980716253444,
-      "profit": 303371.24549999996,
-      "gainVsCurrent": 83573.20950000011
+      "auc": 0.7043331708901884,
+      "ks": 0.3472222222222222,
+      "approved": 731,
+      "approvedAmount": 5385607.484999999,
+      "reduced": 98,
+      "defaults": 57,
+      "defaultRate": 0.07797537619699042,
+      "profit": 321270.8667499998,
+      "gainVsCurrent": 101472.83074999996
     },
     {
-      "policy": "MLP + offer, p < 0.1",
+      "policy": "MLP + offer, p < 0.13",
       "short": "MLP + offer",
-      "auc": 0.714303118908382,
-      "ks": 0.36038011695906436,
-      "approved": 711,
-      "approvedAmount": 5054491.672499999,
-      "reduced": 134,
+      "auc": 0.7270346003898636,
+      "ks": 0.3764619883040935,
+      "approved": 714,
+      "approvedAmount": 5291517.289999999,
+      "reduced": 79,
       "defaults": 54,
-      "defaultRate": 0.0759493670886076,
-      "profit": 309420.08674999984,
-      "gainVsCurrent": 89622.05075
+      "defaultRate": 0.07563025210084033,
+      "profit": 333598.74749999994,
+      "gainVsCurrent": 113800.71150000009
     }
   ],
   "accuracyTrap": {
     "alwaysPays": 0.9047619047619048,
-    "mlpAt05": 0.9153439153439153,
-    "caughtAt05": 8
+    "mlpAt05": 0.9166666666666666,
+    "caughtAt05": 9
   },
   "pilot": {
     "deniedByCurrentRule": 36,
     "deniedDefaultRate": 0.16666666666666666,
-    "mlpApprovesOfThose": 26,
-    "mlpApprovedDefaultRate": 0.07692307692307693,
+    "mlpApprovesOfThose": 30,
+    "mlpApprovedDefaultRate": 0.06666666666666667,
     "approvedByCurrentRule": 720,
-    "mlpDeniesOfThose": 69,
-    "mlpDeniedDefaults": 23
+    "mlpDeniesOfThose": 49,
+    "mlpDeniedDefaults": 19
   }
 }

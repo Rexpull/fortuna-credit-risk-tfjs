@@ -62,18 +62,37 @@ the label uses a **fixed performance window**, a common practice in credit risk:
 That leaves **3,771 labeled loans, 354 bad (9.4%)**, 211 of them from the pilot (the only loans
 the current rule would have denied).
 
-## Features (28)
+## Features (34)
 
-- **Numbers (19):** income, account age, the five bureau fields, loan amount, installment to income,
+- **Numbers (25):** income, account age, the five bureau fields, loan amount, installment to income,
   installment plus other debts to income, salary to declared income, months of activity, average
   inflow, outflow to inflow, average and worst balance, months with a negative balance, months and
-  recent days in overdraft.
+  recent days in overdraft, plus the six hidden-rule features below.
 - **Categories (one-hot, 9):** employment type, term.
 - Money columns go through a signed log first (a few large balances would squash everyone else),
   then min-max with the 1st and 99th percentiles **of the training set only**, clipped to [0, 1].
   The same numbers are saved in `artifacts/preprocess.json` and reused at prediction time.
 - **Left out on purpose:** gender, marital status, age and ZIP code (sensitive, or a proxy for
   them), and profession (free text).
+
+### Hidden-rule features (added after the hackathon)
+
+After the event, the organizers showed how outcomes had been generated: a list of **hidden rules**
+(only the names, not the formulas). I turned the ones that can be read from the data into features,
+with my own definitions:
+
+| Hidden rule | Feature |
+|---|---|
+| Disproportionate request | requested amount / declared income |
+| Shell account | average inflow / declared income |
+| Payment capacity | (average inflow − average outflow) / installment |
+| Unstable income | coefficient of variation of the monthly inflow |
+| Recent squeeze | balance in the last 3 months − balance before, / income; inflow last 3 months / average |
+
+A real lender would not get this list, so treat it as domain knowledge from the client, not as
+something the model discovered. The evaluation did not change: same split, same test loans, same
+scoring. With seed 42 the MLP's best validation loss went from 0.2503 to 0.2459, and over six splits
+its mean gain over the current rule went from +R$ 106k to +R$ 123k, better on all six.
 
 ## Models
 
@@ -92,7 +111,7 @@ cutoff handles the imbalance.
 
 **Decision:** approve when `p(default) < cutoff`, with the cutoff chosen on the validation set to
 maximize profit. Back-of-the-envelope break-even: with ~26% of good payers paying late, a loan pays
-off while `p(default)` is below ~17%; the tuned cutoffs land at 0.19 to 0.20. The model only
+off while `p(default)` is below ~17%; the tuned cutoffs land at 0.205 (logistic) and 0.24 (MLP). The model only
 approves profiles the history has outcomes for (score ≥ 452, at most one restriction, income ≥ R$
 1,550); outside that box it would be guessing.
 
@@ -109,62 +128,64 @@ Test set: 756 loans never used for training or for choosing the cutoff, 72 defau
 | Current rule | – | 720 | 66 (9.2%) | 219,798 | – |
 | Approve everyone (what history approved) | – | 756 | 72 (9.5%) | 204,888 | −14,910 |
 | Dumb baseline: score > 610 | 0.525 | 725 | 65 (9.0%) | 234,505 | +14,707 |
-| Logistic regression, p < 0.20 | 0.697 | 672 | 44 (6.5%) | 324,169 | **+104,371** |
-| MLP 32-16-1, p < 0.19 | 0.714 | 677 | 45 (6.6%) | 324,109 | **+104,311** |
-| Logistic + counteroffer, p < 0.12 | 0.697 | 726 (130 reduced) | 58 (8.0%) | 303,371 | +83,573 |
-| MLP + counteroffer, p < 0.10 | 0.714 | 711 (134 reduced) | 54 (7.6%) | 309,420 | +89,622 |
+| Logistic regression, p < 0.205 | 0.704 | 682 | 44 (6.5%) | 344,524 | **+124,726** |
+| MLP 32-16-1, p < 0.24 | 0.727 | 701 | 49 (7.0%) | 329,125 | **+109,327** |
+| Logistic + counteroffer, p < 0.15 | 0.704 | 731 (98 reduced) | 57 (7.8%) | 321,271 | +101,473 |
+| MLP + counteroffer, p < 0.13 | 0.727 | 714 (79 reduced) | 54 (7.6%) | 333,599 | +113,801 |
 
 With 72 defaults, one split could be luck. Re-running the whole thing with six different split
-seeds (`SEED=1 npm run train && SEED=1 npm run evaluate`, seeds 42 and 1 to 5):
+seeds (`npm run seeds`, about 4 minutes; seeds 42 and 1 to 5):
 
 | Model | Test AUC | Gain vs current rule (R$) |
 |---|---|---|
 | Dumb baseline (score) | 0.46 to 0.59 | −28k to +15k |
-| Logistic regression | 0.70 to 0.77 (mean 0.74) | +81k to +157k (mean +119k) |
-| MLP 32-16-1 | 0.69 to 0.76 (mean 0.73) | +88k to +144k (mean +106k) |
-| Logistic + counteroffer | same model | +66k to +106k (mean +88k) |
-| MLP + counteroffer | same model | +67k to +97k (mean +80k) |
+| Logistic regression | 0.70 to 0.77 (mean 0.74) | +96k to +167k (mean +132k) |
+| MLP 32-16-1 | 0.70 to 0.78 (mean 0.75) | +95k to +160k (mean +123k) |
+| Logistic + counteroffer | same model | +86k to +150k (mean +116k) |
+| MLP + counteroffer | same model | +93k to +134k (mean +113k) |
 
 The per-split numbers are in `results/seeds.json`.
 
 What the numbers say:
 
-- **The model beats the current rule on every split**, by R$ 81k to R$ 157k on ~756 unseen loans
-  (with seed 42: +R$ 104k, +47%), mostly by declining loans the rule approves: of the 69
-  rule-approved loans the MLP declines, 23 defaulted (33%, 3.5x the average).
+- **The model beats the current rule on every split**, by R$ 95k to R$ 167k on ~756 unseen loans
+  (with seed 42: MLP +R$ 109k, +50%), mostly by declining loans the rule approves: of the 49
+  rule-approved loans the MLP declines, 19 defaulted (39%, 4x the average).
 - **The neural network does not beat a single neuron.** On 2,262 training rows of tabular data, the
-  extra layers buy nothing (the logistic regression is even slightly ahead on average). It is also
-  easier to explain to a risk analyst, which counts in credit.
+  extra layers buy nothing (the logistic regression is slightly ahead on average gain, the MLP on
+  AUC). The logistic regression is also easier to explain to a risk analyst, which counts in credit.
 - **The bureau score alone barely ranks risk** (AUC 0.525) among approved loans: the current rule
   already filters on it, so what is left to learn is in the account activity and debt load.
 - **Accuracy would have lied.** "Everyone pays" gets 90.5% accuracy and catches no defaults. The MLP
-  at the default 0.5 threshold gets 91.5% and catches 8 of 72. That is why this repo reports AUC
+  at the default 0.5 threshold gets 91.7% and catches 9 of 72. That is why this repo reports AUC
   and profit instead.
 - **Lending less did not pay, measured honestly.** The counteroffer lends the largest share
   (100/75/50/25%) whose predicted risk is below the cutoff. The model believes in it: halving the
-  amount lowers the average predicted default from 8.6% to 5.4%. But history only shows the outcome
-  of the amount actually lent, so a reduced loan keeps its observed outcome. Measured that way, the
-  counteroffer loses to plain approve/deny on all six splits. Whether smaller loans really default
-  less is a causal question this data cannot answer.
+  amount lowers the average predicted default from 8.5% to 6.2% (MLP). But history only shows the
+  outcome of the amount actually lent, so a reduced loan keeps its observed outcome. Measured that
+  way, the counteroffer loses on average (MLP +R$ 113k vs +R$ 123k) and wins on only 2 of the 12
+  model/split pairs. Whether smaller loans really default less is a causal question this data
+  cannot answer.
 - **Pilot loans:** 36 test loans were approved by the pilot but would be denied by the current rule
-  (16.7% default rate). The MLP approves 26 of them, and 7.7% of those defaulted.
+  (16.7% default rate). The MLP approves 30 of them, and 6.7% of those defaulted.
 
 ### Is the loss too high?
 
 The best validation loss is about 0.25. It looks high, but the reference is not 0: a model with no
 information, always predicting the 9.4% default rate, scores 0.309 (the dashed line in the demo).
-Defaults are noisy, so no model gets near 0 on this data. On the same split, five other MLP setups
-(16-8, 64-32, lower learning rate, 10x L2) all landed between 0.250 and 0.255; none beat the
-current one. Pushing the training loss lower only makes the network memorize the training loans
+Defaults are noisy, so no model gets near 0 on this data. Before the hidden-rule features, five other
+MLP setups (16-8, 64-32, lower learning rate, 10x L2) all landed between 0.250 and 0.255 on the same
+split; none beat the 32-16 one. What moved the loss was better information, not a bigger network:
+the hidden-rule features took the MLP to 0.2459. Pushing the training loss lower only makes the network memorize the training loans
 (the validation loss starts rising, which is when early stopping kicks in).
 
 ### The 2,000 new orders
 
 `npm run score` writes `output/decisions_new.csv`. The current rule approves 1,145 orders
-(R$ 8.86M); the MLP policy approves 1,514 (R$ 10.69M), declines 114 the rule approves, and approves
-483 the rule declines. There is no outcome for these orders here, so this is a suggestion, not a
-result: those 483 approvals rest on ~200 labeled pilot loans. They, and every order within 0.02 of
-the cutoff (531 orders in total), are flagged `review = true`: **the model suggests, the risk
+(R$ 8.86M); the MLP policy approves 1,578 (R$ 11.33M), declines 85 the rule approves, and approves
+518 the rule declines. There is no outcome for these orders here, so this is a suggestion, not a
+result: those 518 approvals rest on ~200 labeled pilot loans. They, and every order within 0.02 of
+the cutoff (544 orders in total), are flagged `review = true`: **the model suggests, the risk
 analyst decides.**
 
 ## Limitations
@@ -189,6 +210,7 @@ npm test                      # metrics and encoding unit tests
 npm run train                 # trains both models, picks cutoffs on validation -> artifacts/
 npm run evaluate              # test-set comparison -> results/metrics.json
 npm run score                 # decisions for the 2,000 new orders -> output/decisions_new.csv
+npm run seeds                 # the six-split comparison -> results/seeds.json (~4 min)
 npm run ui                    # dashboard on http://localhost:3000 (PORT=3100 npm run ui to change it)
 ```
 

@@ -8,11 +8,16 @@ export const NUMERIC = [
     'valor_credito', 'comprometimento', 'comprometimento_total', 'salario_sobre_renda',
     'meses_mov', 'entradas_media', 'saidas_sobre_entradas', 'saldo_medio', 'pior_saldo',
     'meses_saldo_negativo', 'meses_cheque_especial', 'dias_cheque_especial_3m',
+    // Hidden-rule features (see README): disproportionate request, shell account, payment capacity,
+    // unstable income, recent squeeze
+    'valor_sobre_renda', 'entradas_sobre_renda', 'sobra_sobre_parcela', 'instabilidade_entradas',
+    'tendencia_saldo_3m', 'tendencia_entradas_3m',
 ]
 
 // Money is skewed (a few large balances): log first, so one rich client does not squash everyone
 // else into 0.0x after the min-max.
-const LOG = new Set(['renda_declarada', 'parcelas_outras_instituicoes', 'valor_credito', 'entradas_media', 'saldo_medio', 'pior_saldo'])
+const LOG = new Set(['renda_declarada', 'parcelas_outras_instituicoes', 'valor_credito', 'entradas_media', 'saldo_medio', 'pior_saldo',
+    'valor_sobre_renda', 'sobra_sobre_parcela'])
 
 export const CATEGORICAL = {
     tipo_vinculo: ['assalariado', 'autonomo', 'empresario', 'aposentado'],
@@ -79,6 +84,7 @@ export function withAmount(row, amount) {
         valor_credito: amount,
         comprometimento: installment / row.renda_declarada,
         comprometimento_total: (installment + row.parcelas_outras_instituicoes) / row.renda_declarada,
+        sobra_sobre_parcela: (row.entradas_media - row.saidas_media) / installment,
     }
 }
 

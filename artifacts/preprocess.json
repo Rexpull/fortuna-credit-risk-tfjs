@@ -19,6 +19,12 @@
     "meses_saldo_negativo",
     "meses_cheque_especial",
     "dias_cheque_especial_3m",
+    "valor_sobre_renda",
+    "entradas_sobre_renda",
+    "sobra_sobre_parcela",
+    "instabilidade_entradas",
+    "tendencia_saldo_3m",
+    "tendencia_entradas_3m",
     "tipo_vinculo=assalariado",
     "tipo_vinculo=autonomo",
     "tipo_vinculo=empresario",
@@ -106,6 +112,30 @@
       "dias_cheque_especial_3m": {
         "min": 0,
         "max": 55
+      },
+      "valor_sobre_renda": {
+        "min": 0.585617647617279,
+        "max": 2.311434222043613
+      },
+      "entradas_sobre_renda": {
+        "min": 0.650688,
+        "max": 1.1783389999999998
+      },
+      "sobra_sobre_parcela": {
+        "min": -0.1390198762206445,
+        "max": 2.864871168931158
+      },
+      "instabilidade_entradas": {
+        "min": 0,
+        "max": 0.6691991842241343
+      },
+      "tendencia_saldo_3m": {
+        "min": -2.108311,
+        "max": 4.991890999999999
+      },
+      "tendencia_entradas_3m": {
+        "min": 0.675759,
+        "max": 1.3926619999999994
       }
     },
     "knownRegion": {

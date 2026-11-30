@@ -48,7 +48,7 @@ for (const [name, build, params] of [
 }
 
 // Cutoffs are chosen on the validation set by profit; the test set stays untouched until evaluate.js
-const cutoffGrid = Array.from({ length: 120 }, (_, i) => 0.005 * (i + 1))
+const cutoffGrid = Array.from({ length: 120 }, (_, i) => Number((0.005 * (i + 1)).toFixed(3)))
 const known = r => inKnownRegion(r, stats)
 const cutoffs = {}
 for (const name of Object.keys(models)) {
