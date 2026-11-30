@@ -1,0 +1,117 @@
+{
+  "featureNames": [
+    "renda_declarada",
+    "meses_conta",
+    "score",
+    "restricoes_ativas",
+    "parcelas_outras_instituicoes",
+    "consultas_90_dias",
+    "meses_historico_bureau",
+    "valor_credito",
+    "comprometimento",
+    "comprometimento_total",
+    "salario_sobre_renda",
+    "meses_mov",
+    "entradas_media",
+    "saidas_sobre_entradas",
+    "saldo_medio",
+    "pior_saldo",
+    "meses_saldo_negativo",
+    "meses_cheque_especial",
+    "dias_cheque_especial_3m",
+    "tipo_vinculo=assalariado",
+    "tipo_vinculo=autonomo",
+    "tipo_vinculo=empresario",
+    "tipo_vinculo=aposentado",
+    "prazo_meses=6",
+    "prazo_meses=12",
+    "prazo_meses=18",
+    "prazo_meses=24",
+    "prazo_meses=36"
+  ],
+  "stats": {
+    "ranges": {
+      "renda_declarada": {
+        "min": 7.616457392911808,
+        "max": 9.823326577093253
+      },
+      "meses_conta": {
+        "min": 1,
+        "max": 96
+      },
+      "score": {
+        "min": 485.61,
+        "max": 981.1699999999996
+      },
+      "restricoes_ativas": {
+        "min": 0,
+        "max": 1
+      },
+      "parcelas_outras_instituicoes": {
+        "min": 0,
+        "max": 8.178536555095132
+      },
+      "consultas_90_dias": {
+        "min": 0,
+        "max": 7
+      },
+      "meses_historico_bureau": {
+        "min": 4,
+        "max": 178.38999999999987
+      },
+      "valor_credito": {
+        "min": 7.496097345175956,
+        "max": 10.308985993422082
+      },
+      "comprometimento": {
+        "min": 0.0372,
+        "max": 0.3154059999999993
+      },
+      "comprometimento_total": {
+        "min": 0.0397,
+        "max": 0.5958089999999996
+      },
+      "salario_sobre_renda": {
+        "min": 0.052621999999999995,
+        "max": 0.987217
+      },
+      "meses_mov": {
+        "min": 1,
+        "max": 12
+      },
+      "entradas_media": {
+        "min": 7.419991226345411,
+        "max": 9.682147872632276
+      },
+      "saidas_sobre_entradas": {
+        "min": 0.21284962477235514,
+        "max": 1.0197026908851439
+      },
+      "saldo_medio": {
+        "min": 7.760526661649828,
+        "max": 11.391416820617287
+      },
+      "pior_saldo": {
+        "min": -8.530796216970755,
+        "max": 10.281320433804625
+      },
+      "meses_saldo_negativo": {
+        "min": 0,
+        "max": 3
+      },
+      "meses_cheque_especial": {
+        "min": 0,
+        "max": 3
+      },
+      "dias_cheque_especial_3m": {
+        "min": 0,
+        "max": 55
+      }
+    },
+    "knownRegion": {
+      "minScore": 453,
+      "maxRestricoes": 1,
+      "minRenda": 1550
+    }
+  }
+}

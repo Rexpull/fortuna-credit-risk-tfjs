@@ -1,0 +1,22 @@
+{
+  "cutoffs": {
+    "logistic": {
+      "cutoff": 0.2,
+      "profit": 435655.77300000004
+    },
+    "mlp": {
+      "cutoff": 0.19,
+      "profit": 424827.85549999995
+    },
+    "score": {
+      "minScoreExclusive": 610,
+      "profit": 289285.2125
+    }
+  },
+  "lateShare": 0.26878048780487807,
+  "payoff": {
+    "on_time": 0.15,
+    "late": 0.05,
+    "bad": -0.6
+  }
+}

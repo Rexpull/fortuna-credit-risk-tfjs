@@ -1,0 +1,20 @@
+# Local Postgres with the hackathon data, for anyone cloning the repo.
+# On first boot it restores data/fortuna_hackathon.dump (takes a few seconds).
+name: fortuna-credit-risk
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: fortuna-credit-risk-pg
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust # local demo only, bound to 127.0.0.1
+      POSTGRES_DB: fortuna
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ./data/fortuna_hackathon.dump:/data/fortuna_hackathon.dump:ro
+      - ./docker/restore.sh:/docker-entrypoint-initdb.d/restore.sh:ro
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

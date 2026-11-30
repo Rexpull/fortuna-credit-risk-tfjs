@@ -1,0 +1,75 @@
+{
+  "testContracts": 756,
+  "testDefaults": 72,
+  "policies": [
+    {
+      "policy": "Current rule (score > 600, income > 2000, no restrictions)",
+      "auc": null,
+      "ks": null,
+      "approved": 720,
+      "approvedAmount": 5896742.3599999985,
+      "defaults": 66,
+      "defaultRate": 0.09166666666666666,
+      "profit": 219798.03599999985,
+      "gainVsCurrent": 0
+    },
+    {
+      "policy": "Approve everyone (what history approved)",
+      "auc": null,
+      "ks": null,
+      "approved": 756,
+      "approvedAmount": 6153276.629999999,
+      "defaults": 72,
+      "defaultRate": 0.09523809523809523,
+      "profit": 204887.8769999998,
+      "gainVsCurrent": -14910.159000000043
+    },
+    {
+      "policy": "Dumb baseline: bureau score > 610",
+      "auc": 0.5248842592592593,
+      "ks": 0.09064327485380119,
+      "approved": 725,
+      "approvedAmount": 5869197.859999999,
+      "defaults": 65,
+      "defaultRate": 0.0896551724137931,
+      "profit": 234505.1389999998,
+      "gainVsCurrent": 14707.102999999945
+    },
+    {
+      "policy": "Logistic regression (1 neuron), p < 0.2",
+      "auc": 0.696942007797271,
+      "ks": 0.34064327485380114,
+      "approved": 672,
+      "approvedAmount": 5211274.869999999,
+      "defaults": 44,
+      "defaultRate": 0.06547619047619048,
+      "profit": 324168.5854999999,
+      "gainVsCurrent": 104370.54950000008
+    },
+    {
+      "policy": "MLP 32-16-1, p < 0.19",
+      "auc": 0.714303118908382,
+      "ks": 0.36038011695906436,
+      "approved": 677,
+      "approvedAmount": 5290474.869999999,
+      "defaults": 45,
+      "defaultRate": 0.06646971935007386,
+      "profit": 324108.5854999999,
+      "gainVsCurrent": 104310.54950000008
+    }
+  ],
+  "accuracyTrap": {
+    "alwaysPays": 0.9047619047619048,
+    "mlpAt05": 0.9153439153439153,
+    "caughtAt05": 8
+  },
+  "pilot": {
+    "deniedByCurrentRule": 36,
+    "deniedDefaultRate": 0.16666666666666666,
+    "mlpApprovesOfThose": 26,
+    "mlpApprovedDefaultRate": 0.07692307692307693,
+    "approvedByCurrentRule": 720,
+    "mlpDeniesOfThose": 69,
+    "mlpDeniedDefaults": 23
+  }
+}
