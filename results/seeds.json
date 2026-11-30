@@ -1,0 +1,11 @@
+{
+  "_about": "Gain over the current rule (R$) on the test set for six different split seeds. Each row is a full run of: SEED=<seed> npm run train && SEED=<seed> npm run evaluate (2026-11-29).",
+  "seeds": [42, 1, 2, 3, 4, 5],
+  "gainVsCurrent": {
+    "Score > cutoff": [14707, -23529, -28346, -8216, -6520, 6420],
+    "Logistic (1 neuron)": [104371, 156699, 109803, 138338, 80975, 126585],
+    "MLP 32-16-1": [104311, 87636, 91803, 144294, 95027, 113649],
+    "Logistic + offer": [83573, 100938, 65731, 106093, 78109, 90900],
+    "MLP + offer": [89622, 81781, 67840, 96704, 66806, 79875]
+  }
+}

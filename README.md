@@ -5,7 +5,7 @@ the dataset from an internal hackathon (GOW Hackathon 2026, "Fortuna Crédito" c
 default model with **TensorFlow.js in Node.js**, and measures it the way a lender would: in money,
 on contracts the model never saw, against the rule that is in production today.
 
-![Training both models and comparing them with the current rule on the test set](docs/demo.gif)
+![npm run train with the validation-loss curves, then npm run evaluate with the gain of each policy over the current rule](docs/demo.gif)
 
 The hackathon itself did not require machine learning. This is a follow-up study project for the
 first course of my postgraduate program in AI Engineering ("AI and LLM Fundamentals for
@@ -111,6 +111,8 @@ Test set: 756 loans never used for training or for choosing the cutoff, 72 defau
 | Dumb baseline: score > 610 | 0.525 | 725 | 65 (9.0%) | 234,505 | +14,707 |
 | Logistic regression, p < 0.20 | 0.697 | 672 | 44 (6.5%) | 324,169 | **+104,371** |
 | MLP 32-16-1, p < 0.19 | 0.714 | 677 | 45 (6.6%) | 324,109 | **+104,311** |
+| Logistic + counteroffer, p < 0.12 | 0.697 | 726 (130 reduced) | 58 (8.0%) | 303,371 | +83,573 |
+| MLP + counteroffer, p < 0.10 | 0.714 | 711 (134 reduced) | 54 (7.6%) | 309,420 | +89,622 |
 
 With 72 defaults, one split could be luck. Re-running the whole thing with six different split
 seeds (`SEED=1 npm run train && SEED=1 npm run evaluate`, seeds 42 and 1 to 5):
@@ -120,6 +122,10 @@ seeds (`SEED=1 npm run train && SEED=1 npm run evaluate`, seeds 42 and 1 to 5):
 | Dumb baseline (score) | 0.46 to 0.59 | −28k to +15k |
 | Logistic regression | 0.70 to 0.77 (mean 0.74) | +81k to +157k (mean +119k) |
 | MLP 32-16-1 | 0.69 to 0.76 (mean 0.73) | +88k to +144k (mean +106k) |
+| Logistic + counteroffer | same model | +66k to +106k (mean +88k) |
+| MLP + counteroffer | same model | +67k to +97k (mean +80k) |
+
+The per-split numbers are in `results/seeds.json`.
 
 What the numbers say:
 
@@ -134,8 +140,23 @@ What the numbers say:
 - **Accuracy would have lied.** "Everyone pays" gets 90.5% accuracy and catches no defaults. The MLP
   at the default 0.5 threshold gets 91.5% and catches 8 of 72. That is why this repo reports AUC
   and profit instead.
+- **Lending less did not pay, measured honestly.** The counteroffer lends the largest share
+  (100/75/50/25%) whose predicted risk is below the cutoff. The model believes in it: halving the
+  amount lowers the average predicted default from 8.6% to 5.4%. But history only shows the outcome
+  of the amount actually lent, so a reduced loan keeps its observed outcome. Measured that way, the
+  counteroffer loses to plain approve/deny on all six splits. Whether smaller loans really default
+  less is a causal question this data cannot answer.
 - **Pilot loans:** 36 test loans were approved by the pilot but would be denied by the current rule
   (16.7% default rate). The MLP approves 26 of them, and 7.7% of those defaulted.
+
+### Is the loss too high?
+
+The best validation loss is about 0.25. It looks high, but the reference is not 0: a model with no
+information, always predicting the 9.4% default rate, scores 0.309 (the dashed line in the demo).
+Defaults are noisy, so no model gets near 0 on this data. On the same split, five other MLP setups
+(16-8, 64-32, lower learning rate, 10x L2) all landed between 0.250 and 0.255; none beat the
+current one. Pushing the training loss lower only makes the network memorize the training loans
+(the validation loss starts rising, which is when early stopping kicks in).
 
 ### The 2,000 new orders
 
@@ -152,8 +173,8 @@ analyst decides.**
   never observed, so their risk is extrapolated.
 - **Small test set.** 72 defaults; a handful of loans moves the profit by tens of thousands.
 - The label covers the first 6 installments; longer loans can still default later.
-- The amount is the current rule's (30% of income). Choosing the amount is a second lever the
-  hackathon rewarded and this repo does not touch.
+- The amount is the current rule's (30% of income). The counteroffer above tries a smaller amount,
+  but its benefit cannot be measured without knowing how clients would pay a smaller loan.
 
 ## How to run
 
@@ -168,7 +189,13 @@ npm test                      # metrics and encoding unit tests
 npm run train                 # trains both models, picks cutoffs on validation -> artifacts/
 npm run evaluate              # test-set comparison -> results/metrics.json
 npm run score                 # decisions for the 2,000 new orders -> output/decisions_new.csv
+npm run ui                    # dashboard on http://localhost:3000 (PORT=3100 npm run ui to change it)
 ```
+
+The dashboard only reads `results/*.json`: it replays the saved training history and shows the
+test-set comparison, no database needed. The demo at the top replays the real output of
+`npm run train` and `npm run evaluate` (time compressed) next to charts drawn from
+`results/history.json` and `results/seeds.json`.
 
 Pure `@tensorflow/tfjs` (no `tfjs-node`, which often fails to install on Windows): training both
 models takes about 30 seconds on a laptop CPU.
@@ -182,8 +209,10 @@ models takes about 30 seconds on a laptop CPU.
 | `src/model.js` | Logistic and MLP builders, training loop with early stopping, save/load without tfjs-node |
 | `src/metrics.js` | AUC, KS, profit with the hackathon scoring, cutoff search |
 | `src/train.js` / `evaluate.js` / `score.js` | The three steps |
+| `src/counteroffer.js` | Counteroffer: predicted risk at 100/75/50/25% of the amount |
+| `src/server.js`, `web/index.html` | Dashboard (Chart.js) over the saved results |
 | `artifacts/` | Trained models, normalization stats, split and cutoffs |
-| `results/` | Training history and test metrics |
+| `results/` | Training history, test metrics and the six-split comparison |
 
 ## Credits
 

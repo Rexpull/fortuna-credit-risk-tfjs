@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { CONFIG } from './config.js'
 import { loadLabeled, pool } from './db.js'
-import { encodeRow, featureNames, fitStats, inKnownRegion } from './features.js'
-import { bestCutoff } from './metrics.js'
+import { NUMERIC, encodeRow, featureNames, fitStats, inKnownRegion } from './features.js'
+import { bestCutoff, tuneCutoff } from './metrics.js'
+import { offerFraction, riskByAmount } from './counteroffer.js'
 import { buildLogistic, buildMlp, fitWithEarlyStopping, predict, saveModel } from './model.js'
 import { stratifiedSplit } from './split.js'
 
@@ -25,7 +26,7 @@ const encode = set => ({
 const train = encode(split.train)
 const validation = encode(split.validation)
 const inputDim = featureNames().length
-console.log(`Features: ${inputDim} (${featureNames().join(', ')})`)
+console.log(`Features: ${inputDim} (${NUMERIC.length} numeric, ${inputDim - NUMERIC.length} one-hot; full list in artifacts/preprocess.json)`)
 
 mkdirSync(CONFIG.artifactsDir, { recursive: true })
 mkdirSync(CONFIG.resultsDir, { recursive: true })
@@ -53,6 +54,10 @@ const cutoffs = {}
 for (const name of Object.keys(models)) {
     const p = predict(models[name], validation.x)
     cutoffs[name] = bestCutoff(split.validation, p, cutoffGrid, CONFIG.payoff, known)
+    // Same model with counteroffer: its own cutoff, also chosen on validation
+    const risks = riskByAmount(models[name], split.validation, stats)
+    cutoffs[`${name}Offer`] = tuneCutoff(split.validation, cutoffGrid,
+        cutoff => (r, i) => known(r) && offerFraction(risks[i], cutoff) * r.valor_credito, CONFIG.payoff)
 }
 // Dumb baseline: one tuned cutoff on the bureau score (risk = -score)
 const scoreGrid = Array.from({ length: 81 }, (_, i) => -(400 + 5 * i))
@@ -64,7 +69,10 @@ const good = split.train.filter(r => r.outcome !== 'bad')
 const lateShare = good.filter(r => r.outcome === 'late').length / good.length
 
 console.log('\nCutoffs chosen on validation (max profit):')
-console.table(cutoffs)
+for (const [name, c] of Object.entries(cutoffs)) {
+    const rule = c.cutoff !== undefined ? `p(default) < ${c.cutoff}` : `score > ${c.minScoreExclusive}`
+    console.log(`  ${name.padEnd(14)} ${rule.padEnd(19)} validation profit R$ ${Math.round(c.profit).toLocaleString('en-US')}`)
+}
 
 writeJson(new URL('preprocess.json', CONFIG.artifactsDir), { featureNames: featureNames(), stats })
 writeJson(new URL('split.json', CONFIG.artifactsDir), Object.fromEntries(

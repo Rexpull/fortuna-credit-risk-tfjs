@@ -4,9 +4,17 @@
       "cutoff": 0.2,
       "profit": 435655.77300000004
     },
+    "logisticOffer": {
+      "cutoff": 0.12,
+      "profit": 374894.26825
+    },
     "mlp": {
       "cutoff": 0.19,
       "profit": 424827.85549999995
+    },
+    "mlpOffer": {
+      "cutoff": 0.1,
+      "profit": 380890.4026250001
     },
     "score": {
       "minScoreExclusive": 610,

@@ -4,14 +4,17 @@
   "description": "Credit default model with TensorFlow.js on the GOW Hackathon 2026 Fortuna Credito dataset, compared with the fixed-rule policy",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "db:up": "docker compose up -d",
     "db:setup": "node src/setup-db.js",
     "train": "node src/train.js",
     "evaluate": "node src/evaluate.js",
     "score": "node src/score.js",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "ui": "node src/server.js"
   },
   "dependencies": {
     "@tensorflow/tfjs": "4.22.0",

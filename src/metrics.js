@@ -41,29 +41,39 @@ export function accuracy(labels, predicted) {
 }
 
 // Result of a policy with the hackathon scoring: each approved contract earns or loses a share of
-// the approved amount; a denied one is 0.
-export function policyResult(rows, approve, payoff) {
+// the approved amount; a denied one is 0. `decide` returns true (lend the full amount), false/0
+// (deny) or the amount to lend. A smaller amount keeps the observed outcome: we cannot see if the
+// client would have paid a smaller loan, so the lever is measured on the conservative side.
+export function policyResult(rows, decide, payoff) {
     let approved = 0
     let approvedAmount = 0
+    let reduced = 0
     let bads = 0
     let badAmount = 0
     let profit = 0
     rows.forEach((row, i) => {
-        if (!approve(row, i)) return
+        const decision = decide(row, i)
+        const amount = decision === true ? row.valor_credito : Number(decision) || 0
+        if (amount <= 0) return
         approved++
-        approvedAmount += row.valor_credito
-        profit += payoff[row.outcome] * row.valor_credito
-        if (row.outcome === 'bad') { bads++; badAmount += row.valor_credito }
+        approvedAmount += amount
+        if (amount < row.valor_credito) reduced++
+        profit += payoff[row.outcome] * amount
+        if (row.outcome === 'bad') { bads++; badAmount += amount }
     })
-    return { approved, approvedAmount, bads, badAmount, badRate: approved ? bads / approved : 0, profit }
+    return { approved, approvedAmount, reduced, bads, badAmount, badRate: approved ? bads / approved : 0, profit }
 }
 
 // Pick the cutoff that maximizes profit on the given rows (the validation set, never the test set).
-export function bestCutoff(rows, scores, candidates, payoff, extraRule = () => true) {
+// makeDecision(cutoff) returns the decide function for that cutoff.
+export function tuneCutoff(rows, candidates, makeDecision, payoff) {
     let best = { cutoff: candidates[0], profit: -Infinity }
     for (const cutoff of candidates) {
-        const { profit } = policyResult(rows, (r, i) => extraRule(r) && scores[i] < cutoff, payoff)
+        const { profit } = policyResult(rows, makeDecision(cutoff), payoff)
         if (profit > best.profit) best = { cutoff, profit }
     }
     return best
 }
+
+export const bestCutoff = (rows, scores, candidates, payoff, extraRule = () => true) =>
+    tuneCutoff(rows, candidates, cutoff => (r, i) => extraRule(r) && scores[i] < cutoff, payoff)

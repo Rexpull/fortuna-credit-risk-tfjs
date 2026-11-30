@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortuna credit risk</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #14161c; --panel: #1c1f27; --line: #2a2e39; --text: #e4e7ee; --muted: #8b92a3;
+    --rule: #8b92a3; --score: #6b7385; --logistic: #6ea8ff; --mlp: #f0c45a; --good: #7cc97a; --bad: #ef6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 32px; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+  h1 span { color: var(--mlp); }
+  .sub { color: var(--muted); margin-top: 4px; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; opacity: 0.25; transition: opacity .5s; }
+  .kpi.on { opacity: 1; }
+  .kpi b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .kpi small { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 2px; }
+  .card p { color: var(--muted); margin: 0 0 10px; font-size: 13px; }
+  .epoch { float: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chart { position: relative; height: 330px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 14px; }
+  @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Fortuna credit risk with <span>TensorFlow.js</span></h1>
+      <div class="sub" id="sub">GOW Hackathon 2026 data · a neural network against a fixed credit rule</div>
+    </div>
+    <button id="replay">Replay</button>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi" id="k1"><small>Gain over the current rule</small><b id="gain">–</b><small id="gainNote"></small></div>
+    <div class="kpi" id="k2"><small>Defaults among approved loans</small><b id="defaults">–</b><small>current rule → MLP</small></div>
+    <div class="kpi" id="k3"><small>Ranking quality (AUC)</small><b id="auc">–</b><small id="aucNote"></small></div>
+    <div class="kpi" id="k4"><small>Accuracy trap</small><b id="trap">–</b><small id="trapNote"></small></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Training <span class="epoch" id="epoch">epoch 0</span></h2>
+      <p>Validation loss per epoch, replayed from <code>results/history.json</code>. Early stopping keeps the best epoch.</p>
+      <div class="chart"><canvas id="loss"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Profit on loans the model never saw</h2>
+      <p id="profitNote">Hackathon scoring: +15% paid on time, +5% late, −60% default.</p>
+      <div class="chart"><canvas id="profit"></canvas></div>
+    </div>
+  </section>
+  <footer>Data: GOW Hackathon 2026 (Fortuna Crédito, fictional). Course: AI and LLM Fundamentals for Programmers, Erick Wendel.</footer>
+</main>
+
+<script type="module">
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+const brl = v => 'R$ ' + Math.round(v / 1000).toLocaleString('en-US') + 'k'
+Chart.defaults.locale = 'en-US'
+Chart.defaults.color = css('--muted')
+Chart.defaults.borderColor = css('--line')
+Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif'
+
+const [history, metrics] = await Promise.all(['/api/history', '/api/metrics'].map(u => fetch(u).then(r => r.json())))
+const policies = metrics.policies
+const [current, , score, logistic, mlp] = policies
+const maxEpoch = Math.max(history.logistic.epochs.length, history.mlp.epochs.length)
+
+document.getElementById('sub').textContent +=
+  ` · test set: ${metrics.testContracts} loans, ${metrics.testDefaults} defaults`
+
+const lossChart = new Chart(document.getElementById('loss'), {
+  type: 'line',
+  data: {
+    labels: Array.from({ length: maxEpoch }, (_, i) => i + 1),
+    datasets: [
+      { label: 'Logistic regression (1 neuron)', borderColor: css('--logistic'), data: [] },
+      { label: 'MLP 32-16-1', borderColor: css('--mlp'), data: [] },
+    ].map(d => ({ ...d, backgroundColor: d.borderColor, pointRadius: 0, borderWidth: 2.5, tension: 0.2 })),
+  },
+  options: {
+    animation: false, maintainAspectRatio: false,
+    scales: {
+      x: { title: { display: true, text: 'epoch' }, ticks: { maxTicksLimit: 8 } },
+      y: { title: { display: true, text: 'validation loss' }, min: 0.24, max: 0.32 },
+    },
+    plugins: { legend: { labels: { usePointStyle: true, pointStyle: 'line' } } },
+  },
+})
+
+const profitChart = new Chart(document.getElementById('profit'), {
+  type: 'bar',
+  data: {
+    labels: ['Current rule', 'Score only', 'Logistic (1 neuron)', 'MLP 32-16-1'],
+    datasets: [{
+      data: [0, 0, 0, 0], borderRadius: 6,
+      backgroundColor: [css('--rule'), css('--score'), css('--logistic'), css('--mlp')],
+    }],
+  },
+  options: {
+    indexAxis: 'y', maintainAspectRatio: false, animation: { duration: 1200, easing: 'easeOutCubic' },
+    layout: { padding: { right: 72 } },
+    scales: { x: { min: 0, max: 350000, ticks: { callback: brl } }, y: { grid: { display: false } } },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => brl(c.raw) } } },
+  },
+  plugins: [{
+    id: 'labels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart
+      chart.getDatasetMeta(0).data.forEach((bar, i) => {
+        const value = chart.data.datasets[0].data[i]
+        if (!value) return
+        ctx.fillStyle = css('--text'); ctx.font = '600 13px "Segoe UI"'; ctx.textBaseline = 'middle'
+        ctx.fillText(brl(value), bar.x + 8, bar.y)
+      })
+    },
+  }],
+})
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+let run = 0
+
+async function play() {
+  const id = ++run
+  document.querySelectorAll('.kpi').forEach(k => k.classList.remove('on'))
+  lossChart.data.datasets.forEach(d => (d.data = []))
+  profitChart.data.datasets[0].data = [0, 0, 0, 0]
+  profitChart.update()
+
+  for (let e = 0; e < maxEpoch; e++) {
+    if (id !== run) return
+    lossChart.data.datasets[0].data = history.logistic.epochs.slice(0, e + 1).map(x => x.valLoss)
+    lossChart.data.datasets[1].data = history.mlp.epochs.slice(0, e + 1).map(x => x.valLoss)
+    lossChart.update()
+    const mlpDone = e + 1 >= history.mlp.epochs.length
+    document.getElementById('epoch').textContent =
+      `epoch ${e + 1}` + (mlpDone ? ` · MLP stopped at ${history.mlp.epochs.length} (best ${history.mlp.bestEpoch})` : '')
+    await sleep(e < 80 ? 28 : 14)
+  }
+  document.getElementById('epoch').textContent =
+    `MLP best epoch ${history.mlp.bestEpoch} · logistic best epoch ${history.logistic.bestEpoch}`
+  await sleep(500)
+  if (id !== run) return
+
+  profitChart.data.datasets[0].data = [current, score, logistic, mlp].map(p => p.profit)
+  profitChart.update()
+  await sleep(1300)
+
+  const steps = [
+    ['k1', () => {
+      document.getElementById('gain').textContent = '+' + brl(mlp.gainVsCurrent)
+      document.getElementById('gainNote').textContent = `+${Math.round(mlp.gainVsCurrent / current.profit * 100)}% on ${metrics.testContracts} unseen loans`
+    }],
+    ['k2', () => {
+      document.getElementById('defaults').textContent = `${(current.defaultRate * 100).toFixed(1)}% → ${(mlp.defaultRate * 100).toFixed(1)}%`
+    }],
+    ['k3', () => {
+      document.getElementById('auc').textContent = mlp.auc.toFixed(3)
+      document.getElementById('aucNote').textContent = `MLP · logistic ${logistic.auc.toFixed(3)} · score only ${score.auc.toFixed(3)}`
+    }],
+    ['k4', () => {
+      document.getElementById('trap').textContent = (metrics.accuracyTrap.alwaysPays * 100).toFixed(1) + '%'
+      document.getElementById('trapNote').textContent = '"everyone pays" accuracy, 0 defaults caught'
+    }],
+  ]
+  for (const [k, fill] of steps) {
+    if (id !== run) return
+    fill(); document.getElementById(k).classList.add('on')
+    await sleep(450)
+  }
+}
+
+document.getElementById('replay').addEventListener('click', play)
+play()
+</script>
+</body>
+</html>

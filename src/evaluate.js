@@ -4,6 +4,7 @@ import { loadLabeled, pool } from './db.js'
 import { encodeRow, inKnownRegion } from './features.js'
 import { accuracy, auc, ks, policyResult } from './metrics.js'
 import { loadModel, predict } from './model.js'
+import { offerFraction, riskByAmount } from './counteroffer.js'
 
 const readJson = name => JSON.parse(readFileSync(new URL(name, CONFIG.artifactsDir), 'utf8'))
 const { stats } = readJson('preprocess.json')
@@ -17,36 +18,51 @@ const test = split.test.map(id => byId.get(id))
 const labels = test.map(r => (r.outcome === 'bad' ? 1 : 0))
 const x = test.map(r => encodeRow(r, stats))
 
-const p = {
-    logistic: predict(await loadModel(new URL('logistic/', CONFIG.artifactsDir)), x),
-    mlp: predict(await loadModel(new URL('mlp/', CONFIG.artifactsDir)), x),
+const models = {
+    logistic: await loadModel(new URL('logistic/', CONFIG.artifactsDir)),
+    mlp: await loadModel(new URL('mlp/', CONFIG.artifactsDir)),
 }
+const p = { logistic: predict(models.logistic, x), mlp: predict(models.mlp, x) }
 const known = r => inKnownRegion(r, stats)
 
 const policies = {
-    'Current rule (score > 600, income > 2000, no restrictions)': { approve: r => r.atual_aprova },
-    'Approve everyone (what history approved)': { approve: () => true },
+    'Current rule (score > 600, income > 2000, no restrictions)': { short: 'Current rule', approve: r => r.atual_aprova },
+    'Approve everyone (what history approved)': { short: 'Approve all (history)', approve: () => true },
     [`Dumb baseline: bureau score > ${cutoffs.score.minScoreExclusive}`]: {
+        short: `Score > ${cutoffs.score.minScoreExclusive}`,
         approve: r => r.score > cutoffs.score.minScoreExclusive, risk: test.map(r => -r.score),
     },
     [`Logistic regression (1 neuron), p < ${cutoffs.logistic.cutoff}`]: {
+        short: 'Logistic (1 neuron)',
         approve: (r, i) => known(r) && p.logistic[i] < cutoffs.logistic.cutoff, risk: p.logistic,
     },
     [`MLP 32-16-1, p < ${cutoffs.mlp.cutoff}`]: {
+        short: 'MLP 32-16-1',
         approve: (r, i) => known(r) && p.mlp[i] < cutoffs.mlp.cutoff, risk: p.mlp,
     },
+}
+// Counteroffer: lend the largest share (100/75/50/25%) whose predicted risk is below the cutoff
+for (const [name, label] of [['logistic', 'Logistic + offer'], ['mlp', 'MLP + offer']]) {
+    const risks = riskByAmount(models[name], test, stats)
+    const cutoff = cutoffs[`${name}Offer`].cutoff
+    policies[`${label}, p < ${cutoff}`] = {
+        short: label,
+        approve: (r, i) => known(r) && offerFraction(risks[i], cutoff) * r.valor_credito, risk: p[name],
+    }
 }
 
 const current = policyResult(test, policies[Object.keys(policies)[0]].approve, CONFIG.payoff)
 const brl = v => Math.round(v).toLocaleString('en-US')
-const table = Object.entries(policies).map(([name, { approve, risk }]) => {
+const table = Object.entries(policies).map(([name, { short, approve, risk }]) => {
     const r = policyResult(test, approve, CONFIG.payoff)
     return {
         policy: name,
+        short,
         auc: risk ? auc(labels, risk) : null,
         ks: risk ? ks(labels, risk) : null,
         approved: r.approved,
         approvedAmount: r.approvedAmount,
+        reduced: r.reduced,
         defaults: r.bads,
         defaultRate: r.badRate,
         profit: r.profit,
@@ -54,16 +70,17 @@ const table = Object.entries(policies).map(([name, { approve, risk }]) => {
     }
 })
 
-console.log(`Test set: ${test.length} contracts never seen in training, ${labels.filter(Boolean).length} defaults (90+ days late within the first 6 installments)\n`)
-console.table(table.map(t => ({
-    policy: t.policy,
-    AUC: t.auc?.toFixed(3) ?? '-',
-    KS: t.ks?.toFixed(3) ?? '-',
-    approved: t.approved,
-    'defaults (rate)': `${t.defaults} (${(t.defaultRate * 100).toFixed(1)}%)`,
-    'profit R$': brl(t.profit),
-    'gain vs current R$': brl(t.gainVsCurrent),
-})))
+console.log(`Test set: ${test.length} loans never seen in training, ${labels.filter(Boolean).length} defaults (90+ days late)\n`)
+// Compact table (fits next to a chart in the README demo)
+const cols = [
+    ['policy', 21, t => t.short], ['AUC', 6, t => t.auc?.toFixed(3) ?? '-'], ['approved', 9, t => t.approved],
+    ['reduced', 8, t => t.reduced], ['defaults', 11, t => `${t.defaults} (${(t.defaultRate * 100).toFixed(1)}%)`],
+    ['profit R$', 10, t => brl(t.profit)], ['vs rule R$', 11, t => (t.gainVsCurrent > 0 ? '+' : '') + brl(t.gainVsCurrent)],
+]
+const line = cells => cells.map((c, i) => (i === 0 ? String(c).padEnd(cols[i][1]) : String(c).padStart(cols[i][1]))).join('  ')
+console.log(line(cols.map(c => c[0])))
+console.log('-'.repeat(line(cols.map(c => c[0])).length))
+for (const t of table) console.log(line(cols.map(c => c[2](t))))
 
 // Why accuracy is the wrong metric here
 const alwaysPays = accuracy(labels, labels.map(() => 0))

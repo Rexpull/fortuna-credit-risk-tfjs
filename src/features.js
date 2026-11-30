@@ -70,5 +70,17 @@ export function encodeRow(row, stats) {
     return [...numeric, ...oneHot]
 }
 
-export const inKnownRegion = (row, { knownRegion: k }) =>
+// The same order with a different loan amount: the amount and the two installment-to-income ratios
+// change, everything else stays. Used to ask the model "and if we lent less?".
+export function withAmount(row, amount) {
+    const installment = amount * row.fator_price
+    return {
+        ...row,
+        valor_credito: amount,
+        comprometimento: installment / row.renda_declarada,
+        comprometimento_total: (installment + row.parcelas_outras_instituicoes) / row.renda_declarada,
+    }
+}
+
+export const inKnownRegion =(row, { knownRegion: k }) =>
     row.score >= k.minScore && row.restricoes_ativas <= k.maxRestricoes && row.renda_declarada >= k.minRenda
